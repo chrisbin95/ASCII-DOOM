@@ -209,14 +209,67 @@ pub fn render_world(
         let wall_fg = wall_color(hit.tile, hit.side, distance, time);
         let wall_bg = scale_rgb(wall_fg, 0.55);
         let slice_len = (bottom - top).max(1) as f64;
+        let corner_shade = if hit.wall_x < 0.05 || hit.wall_x > 0.95 {
+            0.80
+        } else {
+            1.0
+        };
         for y in top..draw_bottom {
             let rel_y = (y - top) as f64 / slice_len;
+            let vert_shade = if y == top {
+                1.14
+            } else if y + 1 >= draw_bottom {
+                0.76
+            } else {
+                1.0
+            };
+            let shade = corner_shade * vert_shade;
             if hit.tile == Tile::Door {
                 let (ch, fg, bg) = door_cell(hit.wall_x, rel_y, door_open, hit.side, distance);
-                frame.set_cell(x as i32, y as i32, ch, fg, bg);
+                frame.set_cell(x as i32, y as i32, ch, scale_rgb(fg, shade), scale_rgb(bg, shade));
+            } else if hit.tile == Tile::Exit {
+                let (ch, fg, bg) = exit_door_cell(hit.wall_x, rel_y, hit.side, distance, time);
+                frame.set_cell(x as i32, y as i32, ch, scale_rgb(fg, shade), scale_rgb(bg, shade));
             } else {
                 let ch = animated_wall_glyph(hit.tile, distance, hit.wall_x, y, time);
-                frame.set_cell(x as i32, y as i32, ch, wall_fg, wall_bg);
+                frame.set_cell(
+                    x as i32,
+                    y as i32,
+                    ch,
+                    scale_rgb(wall_fg, shade),
+                    scale_rgb(wall_bg, shade),
+                );
+            }
+        }
+
+        // Wall-base ambient occlusion shadow + subtle colored floor reflection
+        if draw_bottom < frame.height && distance < 12.0 {
+            let ao_cell = frame.get(x, draw_bottom);
+            frame.set_cell(
+                x as i32,
+                draw_bottom as i32,
+                ao_cell.ch,
+                scale_rgb(ao_cell.fg, 0.62),
+                scale_rgb(ao_cell.bg, 0.58),
+            );
+            let refl_rows = ((draw_bottom - top) / 4).clamp(1, 4);
+            let refl_color = if hit.tile == Tile::Door {
+                Rgb(58, 128, 210)
+            } else {
+                wall_fg
+            };
+            for r in 1..=refl_rows {
+                let ry = draw_bottom + r;
+                if ry >= frame.height {
+                    break;
+                }
+                let cell = frame.get(x, ry);
+                let strength = (0.20 * (1.0 - r as f64 / (refl_rows as f64 + 1.0)))
+                    * (1.0 / (1.0 + distance * 0.14));
+                let fg = lerp_rgb(cell.fg, refl_color, strength * 1.4);
+                let bg = lerp_rgb(cell.bg, refl_color, strength);
+                let ch = if r == 1 && (x + ry) % 2 == 0 { '·' } else { cell.ch };
+                frame.set_cell(x as i32, ry as i32, ch, fg, bg);
             }
         }
     }
@@ -258,6 +311,42 @@ fn door_cell(
     } else {
         ('▒', tint(82.0, 152.0, 232.0), tint(36.0, 74.0, 124.0))
     }
+}
+
+fn exit_door_cell(
+    wall_x: f64,
+    rel_y: f64,
+    side: usize,
+    distance: f64,
+    time: f64,
+) -> (char, Rgb, Rgb) {
+    let side_factor = if side == 1 { 0.80 } else { 1.0 };
+    let dist_factor = (1.0 / (1.0 + distance * 0.09)).max(0.35);
+    let f = side_factor * dist_factor;
+    let tint = |r: f64, g: f64, b: f64| Rgb((r * f) as u8, (g * f) as u8, (b * f) as u8);
+
+    if wall_x < 0.12 || wall_x > 0.88 {
+        return ('║', tint(228.0, 188.0, 78.0), tint(76.0, 58.0, 18.0));
+    }
+    if rel_y < 0.12 || rel_y > 0.88 {
+        return ('═', tint(248.0, 212.0, 92.0), tint(92.0, 72.0, 22.0));
+    }
+    if (wall_x - 0.5).abs() < 0.08 && (rel_y - 0.5).abs() < 0.11 {
+        return ('◈', tint(255.0, 250.0, 195.0), tint(138.0, 108.0, 28.0));
+    }
+    let wave = ((wall_x * 9.0 + rel_y * 6.0 - time * 5.0).sin() + 1.0) * 0.5;
+    let ch = if wave > 0.72 {
+        '▓'
+    } else if wave > 0.35 {
+        '▒'
+    } else {
+        '░'
+    };
+    (
+        ch,
+        tint(255.0, 210.0 + 35.0 * wave, 64.0 + 45.0 * wave),
+        tint(108.0 + 24.0 * wave, 84.0 + 20.0 * wave, 18.0),
+    )
 }
 
 fn animated_wall_glyph(tile: Tile, distance: f64, wall_x: f64, y: usize, time: f64) -> char {
@@ -310,8 +399,8 @@ fn wall_color(tile: Tile, side: usize, distance: f64, time: f64) -> Rgb {
         }
         Tile::Door => (58.0, 138.0, 228.0),
         Tile::Exit => {
-            let pulse = 0.78 + 0.22 * (time * 5.0).sin();
-            (92.0 * pulse, 238.0 * pulse, 118.0 * pulse)
+            let pulse = 0.82 + 0.18 * (time * 5.0).sin();
+            (245.0 * pulse, 208.0 * pulse, 68.0 * pulse)
         }
         Tile::Empty | Tile::OpenDoor => (150.0, 150.0, 150.0),
     };

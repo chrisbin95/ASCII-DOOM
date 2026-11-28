@@ -71,14 +71,14 @@ pub fn draw_weapon(frame: &mut FrameBuffer, recoil: f64, bob_phase: f64, hit_mar
     }
 
     let art = [
-        "      .-.      ",
-        "     /===\\     ",
-        "   _|#####|_   ",
-        "  /#########\\  ",
-        "  |#########|  ",
-        "  |###| |###|  ",
-        "  |###| |###|  ",
-        "  `---' `---'  ",
+        "      ▄██▄      ",
+        "     ▐████▌     ",
+        "    ▄█▓▓▓▓█▄    ",
+        "   ▐████████▌   ",
+        "  ▄█▒▒▒▒▒▒▒▒█▄  ",
+        "  █▒▒▒▓██▓▒▒▒█  ",
+        "  █▒▒▒▓██▓▒▒▒█  ",
+        "  ▀▄▄▄▀  ▀▄▄▄▀  ",
     ];
     let bob_x = (bob_phase.cos() * 1.3).round() as i32;
     let bob_y = (bob_phase.sin().abs() * 1.1).round() as i32;
@@ -87,35 +87,45 @@ pub fn draw_weapon(frame: &mut FrameBuffer, recoil: f64, bob_phase: f64, hit_mar
     let hud_rows = if frame.height >= 14 { 3 } else { 0 };
     let start_y = frame.height as i32 - hud_rows - art.len() as i32 + lift + bob_y;
     for (row, line) in art.iter().enumerate() {
-        let start_x = weapon_cx - line.len() as i32 / 2;
+        let start_x = weapon_cx - line.chars().count() as i32 / 2;
         for (col, ch) in line.chars().enumerate() {
             if ch != ' ' {
-                let color = if recoil > 0.72 && row <= 1 {
-                    Rgb(255, 224, 118)
-                } else if ch == '#' {
-                    Rgb(208, 151, 72)
+                let (fg, bg) = if recoil > 0.72 && row <= 1 {
+                    (Rgb(255, 230, 125), Rgb(120, 82, 28))
+                } else if ch == '▒' {
+                    // Walnut wood pump/grip
+                    (Rgb(176, 108, 56), Rgb(72, 42, 22))
+                } else if ch == '▓' {
+                    // Receiver / rib accent
+                    (Rgb(128, 138, 152), Rgb(42, 46, 54))
                 } else {
-                    Rgb(240, 190, 110)
+                    // Solid gunmetal barrel & frame
+                    (Rgb(186, 196, 210), Rgb(54, 60, 70))
                 };
-                frame.set(start_x + col as i32, start_y + row as i32, ch, color);
+                frame.set_cell(start_x + col as i32, start_y + row as i32, ch, fg, bg);
             }
         }
     }
 
-    if recoil > 0.78 {
-        for (dx, dy, ch, color) in [
-            (-2, -1, '*', Rgb(255, 170, 50)),
-            (2, -1, '*', Rgb(255, 170, 50)),
-            (-1, -2, '✦', Rgb(255, 228, 96)),
-            (1, -2, '✦', Rgb(255, 228, 96)),
-            (0, -3, '▓', Rgb(255, 245, 185)),
-            (0, -4, '·', Rgb(255, 210, 80)),
+    if recoil > 0.62 {
+        for (dx, dy, ch, fg, bg) in [
+            (-3, 0, '*', Rgb(255, 165, 45), Rgb(105, 42, 12)),
+            (3, 0, '*', Rgb(255, 165, 45), Rgb(105, 42, 12)),
+            (-2, -1, '✦', Rgb(255, 220, 82), Rgb(145, 68, 18)),
+            (2, -1, '✦', Rgb(255, 220, 82), Rgb(145, 68, 18)),
+            (-1, -1, '▓', Rgb(255, 240, 145), Rgb(185, 105, 26)),
+            (1, -1, '▓', Rgb(255, 240, 145), Rgb(185, 105, 26)),
+            (0, -1, '█', Rgb(255, 252, 220), Rgb(235, 165, 48)),
+            (-1, -2, '*', Rgb(255, 205, 68), Rgb(125, 52, 16)),
+            (1, -2, '*', Rgb(255, 205, 68), Rgb(125, 52, 16)),
+            (0, -2, '✦', Rgb(255, 245, 175), Rgb(185, 96, 24)),
+            (0, -3, '·', Rgb(255, 210, 88), Rgb(95, 40, 14)),
         ] {
-            frame.set(weapon_cx + dx, start_y - 1 + dy, ch, color);
+            frame.set_cell(weapon_cx + dx, start_y - 1 + dy, ch, fg, bg);
         }
-    } else if recoil > 0.45 {
-        for (dx, dy, ch) in [(-1, -2, '~'), (0, -3, '·'), (1, -2, '~')] {
-            frame.set(weapon_cx + dx, start_y - 1 + dy, ch, Rgb(165, 165, 175));
+    } else if recoil > 0.28 {
+        for (dx, dy, ch) in [(-1, -1, '~'), (0, -2, '░'), (1, -1, '~'), (0, -3, '·')] {
+            frame.set(weapon_cx + dx, start_y - 1 + dy, ch, Rgb(175, 178, 188));
         }
     }
 }

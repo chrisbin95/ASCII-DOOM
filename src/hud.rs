@@ -50,8 +50,8 @@ pub fn draw_legend(frame: &mut FrameBuffer) {
     text_bg(frame, x0 + 2, y0 + 2, "BLUE DOORS:", Rgb(74, 150, 235), panel_bg);
     text_bg(frame, x0 + 15, y0 + 2, "Steel Door - [E] Open", text_fg, panel_bg);
 
-    text_bg(frame, x0 + 2, y0 + 3, "GREEN WALLS:", Rgb(64, 196, 112), panel_bg);
-    text_bg(frame, x0 + 15, y0 + 3, "Tech / Bright = [EXIT]", text_fg, panel_bg);
+    text_bg(frame, x0 + 2, y0 + 3, "GREEN / YEL:", Rgb(64, 196, 112), panel_bg);
+    text_bg(frame, x0 + 15, y0 + 3, "Tech Wall / Yellow = [EXIT]", text_fg, panel_bg);
 
     text_bg(frame, x0 + 2, y0 + 4, "CONTROLS:", Rgb(232, 177, 89), panel_bg);
     text_bg(
@@ -124,7 +124,7 @@ pub fn draw_minimap(frame: &mut FrameBuffer, map: &Map, player: &Player, entitie
                 Tile::Tech => ('%', Rgb(64, 196, 112)),
                 Tile::Door => ('+', Rgb(74, 150, 235)),
                 Tile::OpenDoor => ('_', Rgb(120, 205, 255)),
-                Tile::Exit => ('E', Rgb(80, 240, 110)),
+                Tile::Exit => ('E', Rgb(255, 224, 72)),
                 Tile::Empty => ('.', Rgb(44, 52, 66)),
             };
             let sx = x0 + 1 + radius_x + dx;

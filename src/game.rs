@@ -2,10 +2,10 @@ use crate::hud::{draw_legend, draw_minimap, draw_status, text};
 use crate::map::{Map, Tile};
 use crate::player::Player;
 use crate::raycaster::{render_world, FrameBuffer, Rgb};
-use crate::sprites::{render_entities, render_exit_beacon, update_ai, Entity, EntityKind};
+use crate::sprites::{render_entities, update_ai, Entity, EntityKind};
 use crate::weapon::{draw_weapon, Weapon};
 
-pub const MAX_LEVELS: usize = 5;
+pub const MAX_LEVELS: usize = 20;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GameMode {
@@ -52,18 +52,20 @@ pub struct Game {
     pub prompt: String,
     pub damage_flash: f64,
     pub pickup_flash: f64,
+    pub pickup_color: Rgb,
     pub hit_marker: f64,
     pub bob_phase: f64,
     pub time: f64,
     pub toxic_cooldown: f64,
     pub exit_timer: Option<f64>,
+    pub death_anim: f64,
 }
 
 fn build_level(level: usize) -> (Map, Vec<Entity>) {
     let (map, troopers, health_packs, ammo_boxes) = Map::generate_level(level);
     let mut entities = Vec::with_capacity(troopers.len() + health_packs.len() + ammo_boxes.len());
     for (x, y) in troopers {
-        entities.push(Entity::trooper(x, y));
+        entities.push(Entity::trooper_for_level(x, y, level));
     }
     for (x, y) in health_packs {
         entities.push(Entity::pickup(EntityKind::Health, x, y));
@@ -89,11 +91,13 @@ impl Game {
             prompt: "WASD MOVE   ARROWS TURN   SPACE FIRE   E USE   R RESTART".to_string(),
             damage_flash: 0.0,
             pickup_flash: 0.0,
+            pickup_color: Rgb(36, 98, 52),
             hit_marker: 0.0,
             bob_phase: 0.0,
             time: 0.0,
             toxic_cooldown: 0.35,
             exit_timer: None,
+            death_anim: 0.0,
         }
     }
 
@@ -231,6 +235,10 @@ impl Game {
     pub fn tick(&mut self, dt: f64) {
         let dt = dt.clamp(0.0, 0.05);
         self.time += dt;
+        if self.mode == GameMode::GameOver {
+            self.death_anim = (self.death_anim + dt).min(1.5);
+            return;
+        }
         if self.mode != GameMode::Playing {
             return;
         }
@@ -250,11 +258,11 @@ impl Game {
                     self.prompt = format!(
                         "SECTOR {:02} — {} HOSTILES DETECTED",
                         self.level,
-                        self.level * 2
+                        1 + self.level
                     );
                 } else {
                     self.mode = GameMode::Complete;
-                    self.prompt = "ALL 5 SECTORS CLEARED!".to_string();
+                    self.prompt = "ALL 20 SECTORS CLEARED!".to_string();
                 }
             } else {
                 self.exit_timer = Some(next);
@@ -272,10 +280,15 @@ impl Game {
             &self.map,
             dt,
             &mut self.health,
+            self.level,
         );
         if damage > 0 {
             self.damage_flash = 0.25;
-            self.prompt = format!("UNDER FIRE! -{damage} HP");
+            self.prompt = if self.health == 0 && damage >= 25 {
+                "STABBED IN CLOSE QUARTERS!".to_string()
+            } else {
+                format!("UNDER FIRE! -{damage} HP")
+            };
         }
         if near_toxic_wall(&self.map, self.player.x, self.player.y) {
             self.toxic_cooldown = (self.toxic_cooldown - dt).max(0.0);
@@ -315,6 +328,7 @@ impl Game {
             .map
             .tile_at(self.player.x.floor() as i32, self.player.y.floor() as i32)
             == Tile::Exit
+            || (self.player.x - 21.5).hypot(self.player.y - 21.5) < 1.15
         {
             self.exit_timer = Some(0.0);
             self.prompt = "ELEVATOR ENGAGED...".to_string();
@@ -334,10 +348,12 @@ impl Game {
                             continue;
                         }
                         self.health = (self.health + 35).min(100);
+                        self.pickup_color = Rgb(36, 98, 52);
                         self.prompt = "HEALTH +35".to_string();
                     }
                     EntityKind::Ammo => {
                         self.weapon.ammo += 8;
+                        self.pickup_color = Rgb(148, 122, 26);
                         self.prompt = "AMMO +8".to_string();
                     }
                     EntityKind::Trooper => {}
@@ -350,13 +366,39 @@ impl Game {
 
     pub fn render(&self, width: usize, height: usize) -> FrameBuffer {
         let (mut frame, z_buffer) = render_world(&self.map, &self.player, width, height, self.time);
-        render_exit_beacon(&mut frame, &z_buffer, &self.player, &self.map, self.time);
+        if self.weapon.recoil > 0.65 {
+            let flash = ((self.weapon.recoil - 0.65) / 0.35).clamp(0.0, 1.0);
+            for y in 0..frame.height {
+                for x in 0..frame.width {
+                    if z_buffer[x] < 5.5 {
+                        let cell = frame.get(x, y);
+                        let boost = flash * (1.0 - z_buffer[x] / 5.5);
+                        frame.set_cell(
+                            x as i32,
+                            y as i32,
+                            cell.ch,
+                            Rgb(
+                                cell.fg.0.saturating_add((36.0 * boost) as u8),
+                                cell.fg.1.saturating_add((24.0 * boost) as u8),
+                                cell.fg.2.saturating_add((8.0 * boost) as u8),
+                            ),
+                            Rgb(
+                                cell.bg.0.saturating_add((22.0 * boost) as u8),
+                                cell.bg.1.saturating_add((14.0 * boost) as u8),
+                                cell.bg.2.saturating_add((4.0 * boost) as u8),
+                            ),
+                        );
+                    }
+                }
+            }
+        }
         render_entities(
             &mut frame,
             &z_buffer,
             &self.player,
             &self.entities,
             self.time,
+            self.health <= 0,
         );
         draw_weapon(&mut frame, self.weapon.recoil, self.bob_phase, self.hit_marker);
         if self.damage_flash > 0.0 {
@@ -369,7 +411,7 @@ impl Game {
                 frame.set_background(frame.width as i32 - 1, y, edge_bg);
             }
         } else if self.pickup_flash > 0.0 {
-            let edge_bg = Rgb(36, 98, 52);
+            let edge_bg = self.pickup_color;
             for x in 0..frame.width as i32 {
                 frame.set_background(x, 0, edge_bg);
             }
@@ -383,9 +425,9 @@ impl Game {
             let rows = ((frame.height as f64) * progress * 0.5).round() as i32;
             for y in 0..rows {
                 for x in 0..frame.width as i32 {
-                    frame.set_cell(x, y, '▓', Rgb(92, 238, 128), Rgb(16, 48, 28));
+                    frame.set_cell(x, y, '▓', Rgb(255, 220, 74), Rgb(64, 52, 16));
                     let by = frame.height as i32 - 1 - y;
-                    frame.set_cell(x, by, '▓', Rgb(92, 238, 128), Rgb(16, 48, 28));
+                    frame.set_cell(x, by, '▓', Rgb(255, 220, 74), Rgb(64, 52, 16));
                 }
             }
         }
@@ -401,23 +443,20 @@ impl Game {
             self.damage_flash,
         );
         match self.mode {
-            GameMode::Title => self.draw_overlay(
-                &mut frame,
-                "ASCII DOOM // SECTOR 01",
-                "PRESS ENTER OR W TO DEPLOY",
-                "WASD MOVE  |  ARROWS TURN  |  SPACE FIRE  |  E USE",
-                Rgb(245, 188, 86),
-            ),
-            GameMode::GameOver => self.draw_overlay(
-                &mut frame,
-                "YOU ARE DEAD",
-                "PRESS R TO RESTART",
-                "HOSTILES SECURED THE SECTOR",
-                Rgb(255, 82, 65),
-            ),
+            GameMode::Title => self.draw_title_screen(&mut frame),
+            GameMode::GameOver => {
+                self.draw_blood_splatter(&mut frame);
+                self.draw_overlay(
+                    &mut frame,
+                    "YOU ARE DEAD",
+                    "PRESS R TO RESTART",
+                    "HOSTILES SECURED THE SECTOR",
+                    Rgb(255, 82, 65),
+                );
+            }
             GameMode::Complete => self.draw_overlay(
                 &mut frame,
-                "ALL 5 SECTORS CLEARED",
+                "ALL 20 SECTORS CLEARED",
                 "PRESS R TO PLAY AGAIN",
                 "YOU CONQUERED THE FACILITY",
                 Rgb(255, 220, 93),
@@ -425,6 +464,113 @@ impl Game {
             GameMode::Playing => {}
         }
         frame
+    }
+
+    fn draw_title_screen(&self, frame: &mut FrameBuffer) {
+        let logo: &[&str] = if frame.width >= 44 {
+            &[
+                "██████╗  ██████╗  ██████╗ ███╗   ███╗",
+                "██╔══██╗██╔═══██╗██╔═══██╗████╗ ████║",
+                "██║  ██║██║   ██║██║   ██║██╔████╔██║",
+                "██║  ██║██║   ██║██║   ██║██║╚██╔╝██║",
+                "██████╔╝╚██████╔╝╚██████╔╝██║ ╚═╝ ██║",
+                "╚═════╝  ╚═════╝  ╚═════╝ ╚═╝     ╚═╝",
+            ]
+        } else {
+            &[
+                "█▀▄ █▀█ █▀█ █▄█",
+                "█ █ █ █ █ █ █ █",
+                "▀▀  ▀▀▀ ▀▀▀ ▀ ▀",
+            ]
+        };
+        let palette = [
+            Rgb(255, 230, 72),
+            Rgb(255, 195, 52),
+            Rgb(255, 145, 38),
+            Rgb(242, 92, 34),
+            Rgb(218, 46, 36),
+            Rgb(165, 28, 28),
+        ];
+        let max_width = frame.width.saturating_sub(4).max(12);
+        let sub_lines: Vec<String> = [
+            "PRESS ENTER OR W TO DEPLOY",
+            "WASD MOVE  |  ARROWS TURN  |  SPACE FIRE  |  E USE",
+        ]
+        .iter()
+        .flat_map(|s| wrap_line(s, max_width))
+        .collect();
+
+        let total_rows = logo.len() + 1 + sub_lines.len() * 2;
+        let top_y = ((frame.height as i32 - total_rows as i32) / 2).max(2);
+        let backdrop = Rgb(16, 12, 12);
+
+        for (r, line) in logo.iter().enumerate() {
+            let line_w = line.chars().count() as i32;
+            let start_x = ((frame.width as i32 - line_w) / 2).max(0);
+            let y = top_y + r as i32;
+            let fg = palette[r.min(palette.len() - 1)];
+            for (c, ch) in line.chars().enumerate() {
+                if ch != ' ' {
+                    frame.set_cell(start_x + c as i32, y, ch, fg, backdrop);
+                }
+            }
+        }
+
+        let sub_start_y = top_y + logo.len() as i32 + 2;
+        for (idx, line) in sub_lines.iter().enumerate() {
+            let x = ((frame.width as i32 - line.chars().count() as i32) / 2).max(0);
+            let y = sub_start_y + idx as i32 * 2;
+            let color = if idx == 0 {
+                Rgb(255, 224, 120)
+            } else {
+                Rgb(224, 220, 208)
+            };
+            text(frame, x, y, line, color);
+        }
+    }
+
+    fn draw_blood_splatter(&self, frame: &mut FrameBuffer) {
+        let t = (self.death_anim / 1.0).clamp(0.2, 1.0);
+        let max_y = frame.height.saturating_sub(3);
+        let blood_fg = Rgb(188, 28, 30);
+        let blood_dark = Rgb(122, 18, 22);
+
+        // Subtle sparse drips from the top edge
+        for x in (0..frame.width).step_by(3) {
+            let max_drip = (1 + ((x * 13 + 5) % 4)).min(max_y / 4);
+            let drip_len = ((max_drip as f64) * t).round() as usize;
+            for y in 0..drip_len {
+                let existing = frame.get(x, y);
+                let bg = Rgb(
+                    existing.bg.0.saturating_add(26),
+                    existing.bg.1.saturating_sub(4),
+                    existing.bg.2.saturating_sub(4),
+                );
+                let ch = if y + 1 == drip_len { '·' } else { '│' };
+                frame.set_cell(x as i32, y as i32, ch, blood_fg, bg);
+            }
+        }
+
+        // Light corner/edge splatter accents
+        let burst = (self.death_anim / 0.45).clamp(0.3, 1.0);
+        for (i, &(cx, cy)) in [(0.14, 0.22), (0.86, 0.20), (0.16, 0.72), (0.84, 0.72)]
+            .iter()
+            .enumerate()
+        {
+            let ox = (frame.width as f64 * cx) as i32;
+            let oy = (max_y as f64 * cy) as i32;
+            for k in 0..5 {
+                let angle = (k as f64) * 1.2 + (i as f64) * 0.9;
+                let dist = (1.0 + (k % 3) as f64) * burst;
+                let sx = ox + (angle.cos() * dist * 1.4).round() as i32;
+                let sy = oy + (angle.sin() * dist * 0.7).round() as i32;
+                if sx >= 0 && (sx as usize) < frame.width && sy >= 0 && (sy as usize) < max_y {
+                    let ch = if k == 0 { '*' } else { '·' };
+                    let fg = if k % 2 == 0 { blood_fg } else { blood_dark };
+                    frame.set(sx, sy, ch, fg);
+                }
+            }
+        }
     }
 
     fn draw_overlay(
@@ -553,10 +699,10 @@ mod tests {
     }
 
     #[test]
-    fn level_progression_advances_up_to_five_and_completes_after_level_five() {
+    fn level_progression_advances_up_to_twenty_and_completes_after_level_twenty() {
         let mut game = Game::new();
         game.mode = GameMode::Playing;
-        for expected in 2..=5 {
+        for expected in 2..=20 {
             game.exit_timer = Some(0.75);
             game.tick(0.01);
             assert_eq!(game.level, expected);

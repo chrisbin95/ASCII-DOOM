@@ -2,13 +2,15 @@
 
 A procedural first-person 2.5D raycasting game built in **Rust**, **Ratatui**, and **Ratzilla**, compiled to **WebAssembly** for desktop and mobile browsers. Every wall, door, enemy, weapon, pickup, and HUD element is rendered procedurally in ASCII/Unicode cells with RGB colors—zero external art or audio assets.
 
+**Live Demo:** <https://ascii-doom-seven.vercel.app/>
+
 ## Features
 
-- **5 Procedural Sectors:** Each run generates randomized `24×24` levels (`Sector 01`–`05`) with BFS-verified solvable paths, brick walls, pulsing toxic tech walls, sliding blue steel doors, and an animated exit elevator.
-- **DDA Raycaster:** Perpendicular wall distance, per-column Z-buffer occlusion, solid-background wall shading, ceiling/floor gradients, and portrait-aware aspect scaling on mobile.
-- **Armed Enemy Troopers:** Camouflage-clad troopers with distance-scaled/dimmed sprites, line-of-sight ranged firing, muzzle flashes, hit flashes, and 3-stage death animations, scaling from **2** hostiles in Sector 01 up to **10** in Sector 05.
-- **Animated Props & Combat:** Multi-frame shotgun recoil, muzzle blast, smoke wisps, walk bobbing, hit-marker crosshair, sliding steel doors, pulsing toxic walls (with proximity hazard), and bobbing medkits/ammo crates.
-- **Desktop & Mobile Ready:** Uses Ratzilla's `CanvasBackend` for full-viewport rendering, a centered `1:1` local radar minimap, top-left `INTEL / CONTROLS` legend, responsive status bar, and automatic touch controls on mobile devices.
+- **20 Procedural Sectors:** Each run generates randomized `24×24` levels (`Sector 01`–`20`) with BFS-verified solvable paths, brick walls, pulsing toxic tech walls, sliding blue steel doors, and a glowing yellow Exit portal.
+- **DDA Raycaster:** Perpendicular wall distance, per-column Z-buffer occlusion, solid-background wall shading, wall-base ambient occlusion, floor reflections, ceiling/floor gradients, and portrait-aware aspect scaling on mobile.
+- **Armed Enemy Troopers:** Camouflage-clad troopers with multi-tier distance scaling, walking stride animation, line-of-sight ranged firing, instant close-quarters melee stab, muzzle/hit flashes, and 3-second corpse persistence before blinking out, scaling from **2** hostiles in Sector 01 up to **21** in Sector 20.
+- **Animated Props & Combat:** Solid gunmetal/walnut shotgun with walk bobbing, fiery muzzle blast, muzzle-flash world lighting, hit-marker crosshair, sliding steel doors, pulsing toxic walls, and translucent glass `ʜᴇᴀʟᴛʜ` / `ᴀᴍᴍᴏ` pickups.
+- **Desktop & Mobile Ready:** Classic colored **DOOM** ASCII art title screen, Ratzilla `CanvasBackend` full-viewport rendering, centered `1:1` local radar minimap, top-left `INTEL / CONTROLS` legend, responsive status bar, and automatic touch controls on mobile devices.
 
 ## Controls
 

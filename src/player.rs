@@ -112,10 +112,10 @@ mod tests {
 
         let mut map = Map::test_corridor();
         map.set(2, 1, Tile::OpenDoor);
-        map.set(3, 1, Tile::Exit);
+        map.set(3, 1, Tile::Empty);
         let mut player = Player::at(1.5, 1.5);
         player.move_by(&map, 1.8, 0.0);
-        assert!(player.x > 2.5, "open door and exit should be walkable");
+        assert!(player.x > 2.5, "open door and empty floor should be walkable");
     }
 
     #[test]

@@ -33,7 +33,7 @@ impl Tile {
     }
 
     pub fn is_solid(self) -> bool {
-        matches!(self, Self::Brick | Self::Tech | Self::Door)
+        matches!(self, Self::Brick | Self::Tech | Self::Door | Self::Exit)
     }
 }
 
@@ -205,7 +205,7 @@ impl Map {
         }
 
         // Randomized sector divider walls with blue steel doors
-        let wall_count = 5 + (level % 3);
+        let wall_count = 5 + (level / 3).min(4);
         for _ in 0..wall_count {
             let horizontal = rng.random_bool(0.5);
             let wall_tile = if rng.random_bool(0.65) {
@@ -238,7 +238,7 @@ impl Map {
         }
 
         // Randomized tactical cover pillars
-        let pillar_count = 7 + level;
+        let pillar_count = 7 + (level / 2).min(8);
         for _ in 0..pillar_count {
             let px = rng.random_range(3..20);
             let py = rng.random_range(3..20);
@@ -297,7 +297,7 @@ impl Map {
             candidates.swap(i, j);
         }
 
-        let target_enemies = level * 2;
+        let target_enemies = 1 + level;
         let mut troopers: Vec<(f64, f64)> = Vec::new();
         for &(x, y) in &candidates {
             if troopers.len() >= target_enemies {
@@ -306,7 +306,7 @@ impl Map {
             let pos = (x as f64 + 0.5, y as f64 + 0.5);
             if troopers
                 .iter()
-                .all(|&(ex, ey)| (ex - pos.0).hypot(ey - pos.1) >= 2.2)
+                .all(|&(ex, ey)| (ex - pos.0).hypot(ey - pos.1) >= 2.0)
             {
                 troopers.push(pos);
             }
@@ -411,9 +411,9 @@ mod tests {
 
     #[test]
     fn generated_levels_scale_enemies_and_are_reachable() {
-        for level in 1..=5 {
+        for level in 1..=20 {
             let (map, troopers, _, _) = Map::generate_level(level);
-            assert_eq!(troopers.len(), level * 2);
+            assert_eq!(troopers.len(), 1 + level);
             assert_eq!(map.tile_at(21, 21), Tile::Exit);
             assert!(map.is_reachable(2, 2, 21, 21));
         }
