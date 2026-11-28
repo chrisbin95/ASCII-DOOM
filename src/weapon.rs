@@ -84,7 +84,8 @@ pub fn draw_weapon(frame: &mut FrameBuffer, recoil: f64, bob_phase: f64, hit_mar
     let bob_y = (bob_phase.sin().abs() * 1.1).round() as i32;
     let lift = (recoil * 2.5).round() as i32;
     let weapon_cx = center_x + bob_x;
-    let start_y = frame.height as i32 - art.len() as i32 + lift + bob_y;
+    let hud_rows = if frame.height >= 14 { 3 } else { 0 };
+    let start_y = frame.height as i32 - hud_rows - art.len() as i32 + lift + bob_y;
     for (row, line) in art.iter().enumerate() {
         let start_x = weapon_cx - line.len() as i32 / 2;
         for (col, ch) in line.chars().enumerate() {
