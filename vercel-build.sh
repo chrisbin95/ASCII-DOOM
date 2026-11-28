@@ -19,6 +19,7 @@ TRUNK_ARCHIVE="$TRUNK_TMP/trunk-${TRUNK_VERSION}.tar.gz"
 TRUNK_URL="https://github.com/trunk-rs/trunk/releases/download/v${TRUNK_VERSION}/trunk-x86_64-unknown-linux-gnu.tar.gz"
 curl --proto '=https' --tlsv1.2 -fsSL "$TRUNK_URL" -o "$TRUNK_ARCHIVE"
 curl --proto '=https' --tlsv1.2 -fsSL "${TRUNK_URL}.sha256" -o "${TRUNK_ARCHIVE}.sha256"
-(cd "$(dirname "$TRUNK_ARCHIVE")" && sha256sum -c "$(basename "$TRUNK_ARCHIVE").sha256")
+EXPECTED_SHA="$(tr -d '[:space:]' < "${TRUNK_ARCHIVE}.sha256")"
+echo "${EXPECTED_SHA}  ${TRUNK_ARCHIVE}" | sha256sum -c -
 tar -xzf "$TRUNK_ARCHIVE" -C "$BIN_DIR"
 trunk build --release
