@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#272222" />
+    <meta name="description" content="A procedural ASCII raycasting game built with Rust, Ratatui, and Ratzilla." />
+    <title>ASCII DOOM // SECTOR 01</title>
+    
+<script type="module">
+import init, * as bindings from '/ascii-doom-rs.js';
+
+const wasm = await init({ module_or_path: '/ascii-doom-rs_bg.wasm' });
+
+
+window.wasmBindings = bindings;
+
+
+dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
+
+</script>
+    <style>
+      :root { color-scheme: dark; background: #272222; }
+      * { box-sizing: border-box; }
+      html, body {
+        width: 100vw;
+        height: 100vh;
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+        background: #272222;
+        touch-action: none;
+      }
+      body { color: #e7d7bc; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      canvas, pre {
+        display: block;
+        width: 100vw !important;
+        height: 100vh !important;
+        margin: 0;
+        padding: 0;
+      }
+      ::selection { background: #a53e30; color: #fff; }
+
+      #touch-controls {
+        display: none;
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 20;
+        padding: 12px 12px 76px 12px;
+        justify-content: space-between;
+        align-items: flex-end;
+      }
+      @media (pointer: coarse), (hover: none) {
+        #touch-controls {
+          display: flex;
+        }
+      }
+      .touch-pad {
+        display: grid;
+        grid-template-columns: repeat(3, 42px);
+        grid-template-rows: repeat(2, 42px);
+        gap: 5px;
+        pointer-events: none;
+      }
+      .touch-actions {
+        display: grid;
+        grid-template-columns: repeat(2, 54px);
+        grid-template-rows: repeat(2, 42px);
+        gap: 6px;
+        pointer-events: none;
+      }
+      .tbtn {
+        pointer-events: auto;
+        user-select: none;
+        -webkit-user-select: none;
+        touch-action: none;
+        border: 1px solid rgba(231, 215, 188, 0.35);
+        border-radius: 8px;
+        background: rgba(18, 20, 28, 0.65);
+        color: #f2e2c6;
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .tbtn:active, .tbtn.active {
+        background: rgba(218, 62, 49, 0.78);
+        border-color: #ffd240;
+        color: #fff;
+      }
+      .tbtn-fire {
+        background: rgba(176, 48, 38, 0.72);
+        border-color: rgba(255, 210, 64, 0.6);
+      }
+    </style>
+  <link rel="modulepreload" href="/ascii-doom-rs.js" crossorigin="anonymous" integrity="sha384-o5oIO1iqvnkbamQ4OqgSP0t1RUMqXP499d1oNOwndkxjmjC9rVPT3a5IyVnnN+Ti"><link rel="preload" href="/ascii-doom-rs_bg.wasm" crossorigin="anonymous" integrity="sha384-89TupCK7J6LOPlnlCHsrqt88/htZyATS1e560uGj9b7Hu4FlX6CVLcyURpG8VmI7" as="fetch" type="application/wasm"></head>
+  <body>
+    <noscript>This game needs WebAssembly and JavaScript enabled.</noscript>
+    <div id="touch-controls" aria-label="Touch controls">
+      <div class="touch-pad">
+        <button class="tbtn" data-key="ArrowLeft" aria-label="Turn Left">◄</button>
+        <button class="tbtn" data-key="KeyW" aria-label="Forward">▲</button>
+        <button class="tbtn" data-key="ArrowRight" aria-label="Turn Right">►</button>
+        <button class="tbtn" data-key="KeyA" aria-label="Strafe Left">A</button>
+        <button class="tbtn" data-key="KeyS" aria-label="Backward">▼</button>
+        <button class="tbtn" data-key="KeyD" aria-label="Strafe Right">D</button>
+      </div>
+      <div class="touch-actions">
+        <button class="tbtn" data-key="KeyE" aria-label="Open Door">USE</button>
+        <button class="tbtn tbtn-fire" data-key="Space" aria-label="Fire">FIRE</button>
+        <button class="tbtn" data-key="Enter" aria-label="Start">START</button>
+        <button class="tbtn" data-key="KeyR" aria-label="Restart">RST</button>
+      </div>
+    </div>
+    <script>
+      (function () {
+        function emitKey(type, code) {
+          window.dispatchEvent(new KeyboardEvent(type, { code: code, bubbles: true }));
+        }
+        var buttons = document.querySelectorAll('.tbtn[data-key]');
+        buttons.forEach(function (btn) {
+          var code = btn.getAttribute('data-key');
+          var down = false;
+          function press(e) {
+            e.preventDefault();
+            if (down) return;
+            down = true;
+            btn.classList.add('active');
+            emitKey('keydown', code);
+          }
+          function release(e) {
+            if (e) e.preventDefault();
+            if (!down) return;
+            down = false;
+            btn.classList.remove('active');
+            emitKey('keyup', code);
+          }
+          btn.addEventListener('pointerdown', press);
+          btn.addEventListener('pointerup', release);
+          btn.addEventListener('pointercancel', release);
+          btn.addEventListener('pointerleave', release);
+        });
+      })();
+    </script>
+  <script>"use strict";
+
+(function () {
+
+    const address = '{{__TRUNK_ADDRESS__}}';
+    const base = '{{__TRUNK_WS_BASE__}}';
+    let protocol = '';
+    protocol =
+        protocol
+            ? protocol
+            : window.location.protocol === 'https:'
+                ? 'wss'
+                : 'ws';
+    const url = protocol + '://' + address + base + '.well-known/trunk/ws';
+
+    class Overlay {
+        constructor() {
+            // create an overlay
+            this._overlay = document.createElement("div");
+            const style = this._overlay.style;
+            style.height = "100vh";
+            style.width = "100vw";
+            style.position = "fixed";
+            style.top = "0";
+            style.left = "0";
+            style.backgroundColor = "rgba(222, 222, 222, 0.5)";
+            style.fontFamily = "sans-serif";
+            // not sure that's the right approach
+            style.zIndex = "1000000";
+            style.backdropFilter = "blur(1rem)";
+
+            const container = document.createElement("div");
+            // center it
+            container.style.position = "absolute";
+            container.style.top = "30%";
+            container.style.left = "15%";
+            container.style.maxWidth = "85%";
+
+            this._title = document.createElement("div");
+            this._title.innerText = "Build failure";
+            this._title.style.paddingBottom = "2rem";
+            this._title.style.fontSize = "2.5rem";
+
+            this._message = document.createElement("div");
+            this._message.style.whiteSpace = "pre-wrap";
+
+            const icon= document.createElement("div");
+            icon.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" fill="#dc3545" viewBox="0 0 16 16"><path d="M8.982 1.566a1.13 1.13 0 0 0-1.96 0L.165 13.233c-.457.778.091 1.767.98 1.767h13.713c.889 0 1.438-.99.98-1.767L8.982 1.566zM8 5c.535 0 .954.462.9.995l-.35 3.507a.552.552 0 0 1-1.1 0L7.1 5.995A.905.905 0 0 1 8 5zm.002 6a1 1 0 1 1 0 2 1 1 0 0 1 0-2z"/></svg>';
+            this._title.prepend(icon);
+
+            container.append(this._title, this._message);
+            this._overlay.append(container);
+
+            this._inject();
+            window.setInterval(() => {
+                this._inject();
+            }, 250);
+        }
+
+        set reason(reason) {
+            this._message.textContent = reason;
+        }
+
+        _inject() {
+            if (!this._overlay.isConnected) {
+                // prepend it
+                document.body?.prepend(this._overlay);
+            }
+        }
+
+    }
+
+    class Client {
+        constructor(url) {
+            this.url = url;
+            this.poll_interval = 5000;
+            this._overlay = null;
+        }
+
+        start() {
+            const ws = new WebSocket(this.url);
+            ws.onmessage = (ev) => {
+                const msg = JSON.parse(ev.data);
+                switch (msg.type) {
+                    case "reload":
+                        this.reload();
+                        break;
+                    case "buildFailure":
+                        this.buildFailure(msg.data)
+                        break;
+                }
+            };
+            ws.onclose = () => this.onclose();
+        }
+
+        onclose() {
+            window.setTimeout(
+                () => {
+                    // when we successfully reconnect, we'll force a
+                    // reload (since we presumably lost connection to
+                    // trunk due to it being killed, so it will have
+                    // rebuilt on restart)
+                    const ws = new WebSocket(this.url);
+                    ws.onopen = () => window.location.reload();
+                    ws.onclose = () => this.onclose();
+                },
+                this.poll_interval);
+        }
+
+        reload() {
+            window.location.reload();
+        }
+
+        buildFailure({reason}) {
+            // also log the console
+            console.error("Build failed:", reason);
+
+            console.debug("Overlay", this._overlay);
+
+            if (!this._overlay) {
+                this._overlay = new Overlay();
+            }
+            this._overlay.reason = reason;
+        }
+    }
+
+    new Client(url).start();
+
+})()
+</script></body>
+</html>

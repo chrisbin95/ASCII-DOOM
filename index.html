@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#272222" />
+    <meta name="description" content="A procedural ASCII raycasting game built with Rust, Ratatui, and Ratzilla." />
+    <title>ASCII DOOM // SECTOR 01</title>
+    <link data-trunk rel="rust" data-bin="ascii-doom-rs" data-wasm-opt="z" />
+    <style>
+      :root { color-scheme: dark; background: #272222; }
+      * { box-sizing: border-box; }
+      html, body {
+        width: 100vw;
+        height: 100vh;
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+        background: #272222;
+        touch-action: none;
+      }
+      body { color: #e7d7bc; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      canvas, pre {
+        display: block;
+        width: 100vw !important;
+        height: 100vh !important;
+        margin: 0;
+        padding: 0;
+      }
+      ::selection { background: #a53e30; color: #fff; }
+
+      #touch-controls {
+        display: none;
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 20;
+        padding: 12px 12px 76px 12px;
+        justify-content: space-between;
+        align-items: flex-end;
+      }
+      @media (pointer: coarse), (hover: none) {
+        #touch-controls {
+          display: flex;
+        }
+      }
+      .touch-pad {
+        display: grid;
+        grid-template-columns: repeat(3, 42px);
+        grid-template-rows: repeat(2, 42px);
+        gap: 5px;
+        pointer-events: none;
+      }
+      .touch-actions {
+        display: grid;
+        grid-template-columns: repeat(2, 54px);
+        grid-template-rows: repeat(2, 42px);
+        gap: 6px;
+        pointer-events: none;
+      }
+      .tbtn {
+        pointer-events: auto;
+        user-select: none;
+        -webkit-user-select: none;
+        touch-action: none;
+        border: 1px solid rgba(231, 215, 188, 0.35);
+        border-radius: 8px;
+        background: rgba(18, 20, 28, 0.65);
+        color: #f2e2c6;
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .tbtn:active, .tbtn.active {
+        background: rgba(218, 62, 49, 0.78);
+        border-color: #ffd240;
+        color: #fff;
+      }
+      .tbtn-fire {
+        background: rgba(176, 48, 38, 0.72);
+        border-color: rgba(255, 210, 64, 0.6);
+      }
+    </style>
+  </head>
+  <body>
+    <noscript>This game needs WebAssembly and JavaScript enabled.</noscript>
+    <div id="touch-controls" aria-label="Touch controls">
+      <div class="touch-pad">
+        <button class="tbtn" data-key="ArrowLeft" aria-label="Turn Left">◄</button>
+        <button class="tbtn" data-key="KeyW" aria-label="Forward">▲</button>
+        <button class="tbtn" data-key="ArrowRight" aria-label="Turn Right">►</button>
+        <button class="tbtn" data-key="KeyA" aria-label="Strafe Left">A</button>
+        <button class="tbtn" data-key="KeyS" aria-label="Backward">▼</button>
+        <button class="tbtn" data-key="KeyD" aria-label="Strafe Right">D</button>
+      </div>
+      <div class="touch-actions">
+        <button class="tbtn" data-key="KeyE" aria-label="Open Door">USE</button>
+        <button class="tbtn tbtn-fire" data-key="Space" aria-label="Fire">FIRE</button>
+        <button class="tbtn" data-key="Enter" aria-label="Start">START</button>
+        <button class="tbtn" data-key="KeyR" aria-label="Restart">RST</button>
+      </div>
+    </div>
+    <script>
+      (function () {
+        function emitKey(type, code) {
+          window.dispatchEvent(new KeyboardEvent(type, { code: code, bubbles: true }));
+        }
+        var buttons = document.querySelectorAll('.tbtn[data-key]');
+        buttons.forEach(function (btn) {
+          var code = btn.getAttribute('data-key');
+          var down = false;
+          function press(e) {
+            e.preventDefault();
+            if (down) return;
+            down = true;
+            btn.classList.add('active');
+            emitKey('keydown', code);
+          }
+          function release(e) {
+            if (e) e.preventDefault();
+            if (!down) return;
+            down = false;
+            btn.classList.remove('active');
+            emitKey('keyup', code);
+          }
+          btn.addEventListener('pointerdown', press);
+          btn.addEventListener('pointerup', release);
+          btn.addEventListener('pointercancel', release);
+          btn.addEventListener('pointerleave', release);
+        });
+      })();
+    </script>
+  </body>
+</html>
