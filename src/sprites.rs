@@ -1,4 +1,4 @@
-use crate::map::Map;
+use crate::map::{Map, Tile, MAP_HEIGHT, MAP_WIDTH};
 use crate::player::Player;
 use crate::raycaster::Rgb;
 use rand::Rng;
@@ -145,6 +145,96 @@ pub fn has_line_of_sight(map: &Map, x0: f64, y0: f64, x1: f64, y1: f64) -> bool 
         let t = i as f64 / steps as f64;
         !map.is_solid((x0 + dx * t).floor() as i32, (y0 + dy * t).floor() as i32)
     })
+}
+
+pub fn render_exit_beacon(
+    frame: &mut crate::raycaster::FrameBuffer,
+    z_buffer: &[f64],
+    player: &Player,
+    map: &Map,
+    time: f64,
+) {
+    let mut exit_pos = None;
+    'outer: for y in 0..MAP_HEIGHT as i32 {
+        for x in 0..MAP_WIDTH as i32 {
+            if map.tile_at(x, y) == Tile::Exit {
+                exit_pos = Some((x as f64 + 0.5, y as f64 + 0.5));
+                break 'outer;
+            }
+        }
+    }
+    let Some((ex, ey)) = exit_pos else {
+        return;
+    };
+    let inverse_det = 1.0 / (player.plane_x * player.dir_y - player.dir_x * player.plane_y);
+    let rel_x = ex - player.x;
+    let rel_y = ey - player.y;
+    let transform_x = inverse_det * (player.dir_y * rel_x - player.dir_x * rel_y);
+    let transform_y = inverse_det * (-player.plane_y * rel_x + player.plane_x * rel_y);
+    if transform_y <= 0.15 || transform_y > 22.0 {
+        return;
+    }
+    let screen_x = (frame.width as f64 * 0.5 * (1.0 + transform_x / transform_y)).round() as i32;
+    let pulse = (time * 5.0).sin() > 0.0;
+    let art: &[&str] = if transform_y >= 8.0 {
+        &["[E]", "███"]
+    } else if transform_y >= 4.5 {
+        &["╔═══╗", "║EXT║", "║▓▓▓║", "╚═══╝"]
+    } else if pulse {
+        &[
+            "  ▲ EXIT ▲  ",
+            " ╔════════╗ ",
+            " ║▓▓EXIT▓▓║ ",
+            " ║████████║ ",
+            " ║▓▓░░░░▓▓║ ",
+            " ╚════════╝ ",
+        ]
+    } else {
+        &[
+            "  △ EXIT △  ",
+            " ╔════════╗ ",
+            " ║░░EXIT░░║ ",
+            " ║▓▓▓▓▓▓▓▓║ ",
+            " ║████████║ ",
+            " ╚════════╝ ",
+        ]
+    };
+    let sprite_width = art.iter().map(|l| l.chars().count()).max().unwrap_or(1);
+    let sprite_height = art.len();
+    let start_x = screen_x - (sprite_width as i32 / 2);
+    let start_y = (frame.height as f64 * 0.48).round() as i32 - sprite_height as i32 / 2;
+    let fade = (1.0 / (1.0 + transform_y * 0.08)).max(0.42);
+    for (row, line) in art.iter().enumerate() {
+        for (col, ch) in line.chars().enumerate() {
+            if ch == ' ' {
+                continue;
+            }
+            let base = if matches!(ch, '╔' | '╗' | '╚' | '╝' | '═' | '║' | '▲' | '△') {
+                Rgb(255, 218, 74)
+            } else if ch.is_ascii_alphabetic() {
+                Rgb(255, 255, 255)
+            } else {
+                Rgb(68, 240, 122)
+            };
+            let fg = Rgb(
+                (base.0 as f64 * fade) as u8,
+                (base.1 as f64 * fade) as u8,
+                (base.2 as f64 * fade) as u8,
+            );
+            let x = start_x + col as i32;
+            let y = start_y + row as i32;
+            if x >= 0
+                && (x as usize) < frame.width
+                && z_buffer.get(x as usize).copied().unwrap_or(0.0) > transform_y
+            {
+                if matches!(ch, '█' | '▓' | '░') {
+                    frame.set_cell(x, y, ch, fg, Rgb(18, 68, 36));
+                } else {
+                    frame.set(x, y, ch, fg);
+                }
+            }
+        }
+    }
 }
 
 pub fn render_entities(

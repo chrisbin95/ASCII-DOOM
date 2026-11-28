@@ -2,7 +2,7 @@ use crate::hud::{draw_legend, draw_minimap, draw_status, text};
 use crate::map::{Map, Tile};
 use crate::player::Player;
 use crate::raycaster::{render_world, FrameBuffer, Rgb};
-use crate::sprites::{render_entities, update_ai, Entity, EntityKind};
+use crate::sprites::{render_entities, render_exit_beacon, update_ai, Entity, EntityKind};
 use crate::weapon::{draw_weapon, Weapon};
 
 pub const MAX_LEVELS: usize = 5;
@@ -350,6 +350,7 @@ impl Game {
 
     pub fn render(&self, width: usize, height: usize) -> FrameBuffer {
         let (mut frame, z_buffer) = render_world(&self.map, &self.player, width, height, self.time);
+        render_exit_beacon(&mut frame, &z_buffer, &self.player, &self.map, self.time);
         render_entities(
             &mut frame,
             &z_buffer,
